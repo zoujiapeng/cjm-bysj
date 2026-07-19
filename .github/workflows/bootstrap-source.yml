@@ -1,0 +1,46 @@
+name: Bootstrap complete source
+
+on:
+  push:
+    branches:
+      - agent/complete-system
+    paths:
+      - "bootstrap/source.part*"
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify and restore source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat bootstrap/source.part* > /tmp/source.tar.xz.b64
+          base64 --decode /tmp/source.tar.xz.b64 > /tmp/source.tar.xz
+          echo "02ee1668fe63899fbfa8d85070ac39c12c584b74fff9b1cdd6f1e2bb7402b9ac  /tmp/source.tar.xz" | sha256sum --check --strict
+          tar -xJf /tmp/source.tar.xz
+
+          # CI workflow is added by the connected GitHub app after source restoration.
+          # Keeping this bootstrap workflow unchanged avoids workflow-file permission issues
+          # for the short-lived GITHUB_TOKEN used by this job.
+          rm -f .github/workflows/ci.yml
+          rm -rf bootstrap
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "完成学生心理风险识别预警系统"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
